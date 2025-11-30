@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adjective Game: -ed vs. -ing</title>
+    <!-- Load Tailwind CSS for responsive design and aesthetics -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 2rem 1rem;
+        }
+
+        /* Styling for interactive elements (SVG-like) */
+        .option-button, .blank-placeholder {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            border: 2px solid transparent;
+        }
+
+        /* Option button styling */
+        .option-button {
+            background-color: #6366f1; /* Indigo-500 */
+            color: white;
+            padding: 0.5rem 1.25rem;
+            border-radius: 9999px; /* Full rounded */
+        }
+
+        .option-button:hover:not(.used) {
+            background-color: #4f46e5; /* Indigo-600 */
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+        }
+
+        .option-button.active {
+            background-color: #10b981; /* Emerald-500 */
+            border-color: #059669; /* Emerald-600 */
+            transform: scale(1.05);
+        }
+
+        .option-button.used {
+            background-color: #a5b4fc; /* Indigo-300 */
+            color: #4338ca; /* Indigo-700 */
+            cursor: default;
+            opacity: 0.6;
+            box-shadow: none;
+        }
+
+        /* Blank placeholder styling */
+        .blank-placeholder {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 100px;
+            height: 35px;
+            padding: 0 0.5rem;
+            margin: 0 0.25rem;
+            background-color: #f3f4f6; /* Gray-100 */
+            border-radius: 0.5rem;
+            color: #1f2937; /* Gray-800 */
+            font-weight: 600;
+            border: 2px dashed #9ca3af; /* Gray-400 */
+            vertical-align: middle;
+            font-style: italic;
+        }
+
+        .blank-placeholder.filled {
+            background-color: #e0f2f1; /* Teal-50 */
+            border-color: #14b8a6; /* Teal-500 */
+            font-style: normal;
+        }
+
+        .blank-placeholder.correct {
+            border-color: #10b981; /* Emerald-500 */
+            background-color: #d1fae5; /* Emerald-100 */
+        }
+
+        .blank-placeholder.incorrect {
+            border-color: #f87171; /* Red-400 */
+            background-color: #fee2e2; /* Red-100 */
+        }
+
+        /* Submit button */
+        #submit-button {
+            background-color: #f97316; /* Orange-600 */
+        }
+        #submit-button:hover {
+            background-color: #ea580c; /* Orange-700 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <div id="app" class="w-full max-w-4xl bg-white p-8 md:p-12 rounded-xl shadow-2xl space-y-8">
+        <header class="text-center border-b pb-4">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-800">
+                Adjective Game: -ed vs. -ing
+            </h1>
+            <p class="text-lg text-gray-500 mt-2">
+                Click a word, then click a blank space to complete the sentence!
+            </p>
+            <p class="text-sm text-gray-400 mt-1">
+                Topic: -ed (Feelings) and -ing (Characteristics)
+            </p>
+        </header>
+
+        <!-- 1. Word Choices Section -->
+        <div class="bg-indigo-50 p-6 rounded-lg shadow-inner">
+            <h2 class="text-xl font-semibold text-indigo-700 mb-4">Word Choices</h2>
+            <div id="options-container" class="flex flex-wrap gap-3 justify-center">
+                <!-- Options will be rendered by JavaScript -->
+            </div>
+        </div>
+
+        <!-- 2. Cloze Passage Section -->
+        <div class="space-y-6">
+            <h2 class="text-xl font-semibold text-gray-700 border-b pb-2">Cloze Passage</h2>
+            <div id="passage-container" class="text-lg leading-loose text-gray-700">
+                <!-- Passage will be rendered by JavaScript -->
+            </div>
+        </div>
+
+        <!-- 3. Actions and Results Section -->
+        <div class="flex flex-col md:flex-row justify-between items-center pt-4 border-t space-y-4 md:space-y-0">
+            <button id="submit-button" class="px-8 py-3 text-lg font-bold text-white rounded-xl shadow-lg hover:shadow-xl transition duration-300 w-full md:w-auto" onclick="checkAnswers()">
+                Check Answers
+            </button>
+            <div id="feedback-message" class="text-xl font-bold text-gray-800 transition-opacity duration-500 opacity-0">
+                <!-- Feedback message -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Quiz data (Simplified and with mixed -ed / -ing order)
+        const quizData = [
+            // boring/bored (ing first, describing things)
+            { id: 1, text: "1. The movie was very [BLANK_1]. After watching it, Leo felt [BLANK_2] and wanted to go outside.", answers: { 1: 'boring', 2: 'bored' }, pair: 'boring/bored' },
+            
+            // amused/amusing (ed first, describing feelings)
+            { id: 2, text: "2. Jane was so [BLANK_3] by the funny puppy that she thought the whole thing was very [BLANK_4].", answers: { 3: 'amused', 4: 'amusing' }, pair: 'amused/amusing' },
+            
+            // disappointing/disappointed (ing first, describing things)
+            { id: 3, text: "3. Getting a low score was [BLANK_5] news. Tom was very [BLANK_6] with his test result.", answers: { 5: 'disappointing', 6: 'disappointed' }, pair: 'disappointing/disappointed' },
+            
+            // excited/exciting (ed first, describing feelings)
+            { id: 4, text: "4. We felt very [BLANK_7] to go on the trip because the whole adventure sounded so [BLANK_8]!", answers: { 7: 'excited', 8: 'exciting' }, pair: 'excited/exciting' },
+            
+            // touching/touched (ing first, describing things)
+            { id: 5, text: "5. The story about the puppy was very [BLANK_9]. Everyone felt [BLANK_10] and some even cried.", answers: { 9: 'touching', 10: 'touched' }, pair: 'touching/touched' },
+            
+            // amazed/amazing (ed first, describing feelings)
+            { id: 6, text: "6. Lily was so [BLANK_11] by the big circus tent. She thought the whole show was truly [BLANK_12]!", answers: { 11: 'amazed', 12: 'amazing' }, pair: 'amazed/amazing' }
+        ];
+
+        // All options (shuffled for challenge)
+        const allOptions = [
+            'exciting', 'excited', 'boring', 'bored', 'amusing', 'amused',
+            'touching', 'touched', 'disappointed', 'disappointing', 'amazing', 'amazed'
+        ].sort(() => Math.random() - 0.5);
+
+        let activeOption = null; // Currently selected word
+        let userAnswers = {}; // User's submitted answers { blank_id: 'word' }
+        let blankElements = {}; // DOM references for blank elements
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderOptions();
+            renderPassage();
+        });
+
+        // Renders word choices
+        function renderOptions() {
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = ''; 
+
+            allOptions.forEach(word => {
+                const button = document.createElement('button');
+                button.textContent = word;
+                button.className = 'option-button font-medium whitespace-nowrap';
+                button.setAttribute('data-word', word);
+                button.onclick = () => selectOption(button, word);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        // Handles selection of a word option
+        function selectOption(button, word) {
+            // Clear active state from all options
+            document.querySelectorAll('.option-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            if (activeOption === word) {
+                // Deselect if clicking the already selected word
+                activeOption = null;
+            } else {
+                // Set the new selected word
+                activeOption = word;
+                button.classList.add('active');
+            }
+        }
+
+        // Renders the cloze passage
+        function renderPassage() {
+            const passageContainer = document.getElementById('passage-container');
+            passageContainer.innerHTML = '';
+
+            quizData.forEach(item => {
+                const parts = item.text.split(/(\[BLANK_\d+\])/g);
+                const paragraph = document.createElement('p');
+                paragraph.className = 'mb-4'; 
+
+                parts.forEach(part => {
+                    if (part.startsWith('[BLANK_')) {
+                        // This is a blank marker, e.g., [BLANK_1]
+                        const blankId = part.match(/\[BLANK_(\d+)\]/)[1];
+                        const blankPlaceholder = document.createElement('span');
+
+                        blankPlaceholder.className = 'blank-placeholder';
+                        blankPlaceholder.setAttribute('data-id', blankId);
+                        blankPlaceholder.textContent = '...'; // Initial placeholder
+
+                        // Store reference
+                        blankElements[blankId] = blankPlaceholder;
+
+                        // Click to fill the blank
+                        blankPlaceholder.onclick = () => fillBlank(blankPlaceholder, blankId);
+                        paragraph.appendChild(blankPlaceholder);
+                    } else {
+                        // This is regular text
+                        paragraph.appendChild(document.createTextNode(part));
+                    }
+                });
+                passageContainer.appendChild(paragraph);
+            });
+        }
+
+        // Handles filling the blank space
+        function fillBlank(blankElement, blankId) {
+            if (activeOption) {
+                // 1. Update user answers
+                userAnswers[blankId] = activeOption;
+
+                // 2. Update blank display
+                blankElement.textContent = activeOption;
+                blankElement.classList.add('filled');
+                blankElement.classList.remove('correct', 'incorrect'); 
+
+                // 3. Handle option button state
+                // Check if any old answer needs to be released
+                releaseOldOption(blankId, activeOption);
+
+                // Mark the new option as 'used'
+                const newOptionButton = document.querySelector(`.option-button[data-word="${activeOption}"]`);
+                if (newOptionButton) {
+                    newOptionButton.classList.add('used');
+                    newOptionButton.classList.remove('active'); 
+                }
+
+                // 4. Clear currently selected option
+                activeOption = null;
+            } else if (blankElement.classList.contains('filled')) {
+                // If no option is selected, but a filled blank is clicked, clear it and release the word
+                const wordToRelease = userAnswers[blankId];
+                
+                // Release option button
+                const optionButton = document.querySelector(`.option-button[data-word="${wordToRelease}"]`);
+                if (optionButton) {
+                    optionButton.classList.remove('used');
+                }
+
+                // Clear blank
+                blankElement.textContent = '...';
+                blankElement.classList.remove('filled', 'correct', 'incorrect');
+                delete userAnswers[blankId];
+            }
+            // Hide general feedback message
+            hideFeedback();
+        }
+
+        // Releases an option button if the word is no longer used elsewhere
+        function releaseOldOption(currentBlankId, newWord) {
+            // Find the word that was previously in this blank
+            const oldWord = blankElements[currentBlankId].textContent;
+            
+            if (oldWord && oldWord !== '...') {
+                // Check if the old word is used by any other blank
+                let isUsedElsewhere = Object.entries(userAnswers).some(([id, answer]) => {
+                    return answer === oldWord && id !== currentBlankId;
+                });
+
+                // If not used elsewhere, release the old button
+                if (!isUsedElsewhere) {
+                    const oldOptionButton = document.querySelector(`.option-button[data-word="${oldWord}"]`);
+                    if (oldOptionButton) {
+                        oldOptionButton.classList.remove('used');
+                    }
+                }
+            }
+        }
+
+
+        // Checks answers and provides feedback
+        function checkAnswers() {
+            let totalCorrect = 0;
+            const totalBlanks = 12;
+
+            quizData.forEach(item => {
+                for (const blankId in item.answers) {
+                    const correctWord = item.answers[blankId];
+                    const userAnswer = userAnswers[blankId];
+                    const blankElement = blankElements[blankId];
+
+                    if (blankElement) {
+                        blankElement.classList.remove('correct', 'incorrect');
+
+                        if (userAnswer && userAnswer === correctWord) {
+                            totalCorrect++;
+                            blankElement.classList.add('correct');
+                        } else if (userAnswer) {
+                            // Incorrect answer
+                            blankElement.classList.add('incorrect');
+                        } else {
+                            // Unfilled
+                            blankElement.classList.remove('filled');
+                        }
+                    }
+                }
+            });
+
+            const score = Math.round((totalCorrect / totalBlanks) * 100);
+            showFeedback(totalCorrect, totalBlanks, score);
+        }
+
+        // Displays the result message
+        function showFeedback(correct, total, score) {
+            const feedbackElement = document.getElementById('feedback-message');
+            let colorClass = 'text-red-500';
+            let message = `You got ${correct} correct out of ${total} questions, scoring ${score} / 100.`;
+
+            if (score === 100) {
+                colorClass = 'text-green-600';
+                message = `Awesome! You got all ${total} correct, a perfect ${score} / 100!`;
+            } else if (score >= 70) {
+                colorClass = 'text-orange-500';
+            }
+
+            feedbackElement.textContent = message;
+            feedbackElement.className = `text-xl font-bold ${colorClass} transition-opacity duration-500 opacity-100`;
+
+            // Add restart button
+            const restartButton = document.createElement('button');
+            restartButton.textContent = 'Restart';
+            restartButton.className = 'ml-4 px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600';
+            restartButton.onclick = resetQuiz;
+            feedbackElement.appendChild(restartButton);
+        }
+        
+        // Hides feedback message
+        function hideFeedback() {
+            const feedbackElement = document.getElementById('feedback-message');
+            feedbackElement.classList.remove('opacity-100');
+            feedbackElement.classList.add('opacity-0');
+        }
+
+        // Resets the quiz
+        function resetQuiz() {
+            userAnswers = {};
+            activeOption = null;
+            hideFeedback();
+            
+            // Re-render options (shuffles and resets state)
+            allOptions.sort(() => Math.random() - 0.5);
+            renderOptions();
+
+            // Reset blank display
+            for (const id in blankElements) {
+                blankElements[id].textContent = '...';
+                blankElements[id].classList.remove('filled', 'correct', 'incorrect');
+            }
+        }
+    </script>
+</body>
+</html>
